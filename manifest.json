@@ -1,0 +1,7 @@
+{
+  "name": "Export MIDI",
+  "author": "Charles Vestal",
+  "entry": "dist/extension.js",
+  "version": "0.7.2",
+  "minimumApiVersion": "1.0.0"
+}
