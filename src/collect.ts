@@ -1,4 +1,5 @@
 import {
+  type Clip,
   ClipSlot,
   DataModelObject,
   MidiClip,
@@ -13,8 +14,8 @@ import {
   type Song,
 } from "@ableton-extensions/sdk";
 import { keySignatureFor } from "./key.js";
-import { markersInRange, signatureOrDefault, type ExportModel, type TimeRange } from "./model.js";
-import { sessionTiming, unrollClip, type ClipNote, type ClipTiming } from "./unroll.js";
+import { markersInRange, signatureOrDefault, tempoOrDefault, type ExportModel, type TimeRange } from "./model.js";
+import { liveTiming, sessionTiming, unrollClip, type ClipNote, type ClipTiming } from "./unroll.js";
 
 type V = "1.0.0";
 
@@ -28,27 +29,44 @@ export function allMidiTracks(song: Song<V>): MidiTrack<V>[] {
   return song.tracks.filter((track): track is MidiTrack<V> => track instanceof MidiTrack);
 }
 
-/** MIDI tracks touched by an Arrangement selection (tracks or their take lanes), in Set order. */
-export function selectedMidiTracks(context: ExtensionContext<V>, selection: ArrangementSelection): MidiTrack<V>[] {
+/** A row of Arrangement clips to export as one track: a track's main lane, or one of its take lanes. */
+export interface Lane {
+  name: string;
+  clips: Clip<V>[];
+}
+
+/** A track's main Arrangement lane. */
+export function trackLane(track: MidiTrack<V>): Lane {
+  return { name: track.name, clips: track.arrangementClips };
+}
+
+/** A take lane, named "<track> - <lane>" (or "Take N" if the lane has no name). */
+function takeLane(track: MidiTrack<V>, lane: TakeLane<V>, index: number): Lane {
+  return { name: `${track.name} - ${lane.name.trim() || `Take ${index + 1}`}`, clips: lane.clips };
+}
+
+/**
+ * The lanes in an Arrangement selection, in Set order: a selected MIDI track gives its
+ * main lane, a selected take lane gives that take. Audio tracks and lanes the SDK
+ * doesn't know (e.g. automation) are ignored.
+ */
+export function selectedLanes(context: ExtensionContext<V>, selection: ArrangementSelection): Lane[] {
   const ids = new Set<bigint>();
   for (const handle of selection.selected_lanes ?? []) {
-    let object: DataModelObject<V>;
     try {
-      object = context.getObjectFromHandle(handle, DataModelObject);
+      ids.add(context.getObjectFromHandle(handle, DataModelObject).handle.id);
     } catch {
-      continue; // a lane type the SDK doesn't know, e.g. an automation lane
-    }
-    if (object instanceof MidiTrack) {
-      ids.add(object.handle.id);
-    } else if (object instanceof TakeLane && object.parent instanceof MidiTrack) {
-      ids.add(object.parent.handle.id);
+      // a lane type the SDK doesn't know, e.g. an automation lane
     }
   }
-  return allMidiTracks(context.application.song).filter((track) => ids.has(track.handle.id));
+  return allMidiTracks(context.application.song).flatMap((track) => [
+    ...(ids.has(track.handle.id) ? [trackLane(track)] : []),
+    ...track.takeLanes.flatMap((lane, index) => (ids.has(lane.handle.id) ? [takeLane(track, lane, index)] : [])),
+  ]);
 }
 
 function clipTiming(clip: MidiClip<V>): ClipTiming {
-  return {
+  return liveTiming({
     startTime: Number(clip.startTime),
     endTime: Number(clip.endTime),
     startMarker: Number(clip.startMarker),
@@ -56,7 +74,7 @@ function clipTiming(clip: MidiClip<V>): ClipTiming {
     looping: Boolean(clip.looping),
     loopStart: Number(clip.loopStart),
     loopEnd: Number(clip.loopEnd),
-  };
+  });
 }
 
 function clipNotes(clip: MidiClip<V>): ClipNote[] {
@@ -77,11 +95,11 @@ export interface CollectOptions {
   range?: TimeRange;
 }
 
-export function collectModel(song: Song<V>, tracks: MidiTrack<V>[], options: CollectOptions): ExportModel {
+export function collectModel(song: Song<V>, lanes: Lane[], options: CollectOptions): ExportModel {
   const { range } = options;
-  const exportTracks = tracks.map((track) => ({
-    name: track.name,
-    notes: track.arrangementClips
+  const exportTracks = lanes.map((lane) => ({
+    name: lane.name,
+    notes: lane.clips
       .filter((clip): clip is MidiClip<V> => clip instanceof MidiClip && !clip.muted)
       .flatMap((clip) => unrollClip(clipTiming(clip), clipNotes(clip), range))
       .sort((a, b) => a.start - b.start || a.pitch - b.pitch),
@@ -165,12 +183,23 @@ export function sceneIndex(song: Song<V>, scene: Scene<V>): number {
 
 /**
  * A scene as one model: one track per MIDI track that has an active clip in the
- * scene's row, each clip one pass (or one loop) from 0. No locators.
+ * scene's row, each clip one pass (or one loop) from 0. No locators. Uses the
+ * scene's own tempo and time signature when it has them.
  */
 export function collectSceneModel(song: Song<V>, index: number, name: string): ExportModel {
   const tracks = allMidiTracks(song).flatMap((track) => {
     const clip = track.clipSlots[index]?.clip;
     return clip instanceof MidiClip && !clip.muted ? [{ name: track.name, notes: sessionClipNotes(clip) }] : [];
   });
-  return { ...setInfo(song, name), markers: [], tracks };
+  const info = setInfo(song, name);
+  const scene = song.scenes[index];
+  const numerator = Number(scene?.signatureNumerator ?? -1);
+  const denominator = Number(scene?.signatureDenominator ?? -1);
+  return {
+    ...info,
+    tempo: tempoOrDefault(Number(scene?.tempo ?? -1), info.tempo),
+    timeSignature: numerator > 0 && denominator > 0 ? signatureOrDefault(numerator, denominator) : info.timeSignature,
+    markers: [],
+    tracks,
+  };
 }

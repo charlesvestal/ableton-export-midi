@@ -77,14 +77,16 @@ export async function saveSeparateFiles(folder: string, model: ExportModel): Pro
 /** The command that shows a file selected in Finder or Explorer, or null if unsupported. */
 export function revealCommand(platform: string, path: string): [string, string[]] | null {
   if (platform === "darwin") return ["open", ["-R", path]];
-  if (platform === "win32") return ["explorer.exe", [`/select,${path}`]];
+  // Explorer only understands /select,"path" with the quotes inside; see revealFile.
+  if (platform === "win32") return ["explorer.exe", [`/select,"${path}"`]];
   return null;
 }
 
 /** Shows the file in Finder or Explorer. Failures are ignored: the dialog still shows the path. */
 export function revealFile(path: string): void {
   const command = revealCommand(process.platform, path);
-  if (command) execFile(command[0], command[1], () => undefined);
+  // Verbatim, so Node doesn't wrap the whole /select,"…" argument in another pair of quotes.
+  if (command) execFile(command[0], command[1], { windowsVerbatimArguments: true }, () => undefined);
 }
 
 /** The command that opens a folder in Finder or Explorer, or null if unsupported. */

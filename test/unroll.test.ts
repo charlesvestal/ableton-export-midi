@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionTiming, unrollClip, type ClipNote, type ClipTiming } from "../src/unroll.js";
+import { liveTiming, sessionTiming, unrollClip, type ClipNote, type ClipTiming } from "../src/unroll.js";
 
 const clip = (c: Partial<ClipTiming>): ClipTiming => ({
   startTime: 0,
@@ -110,10 +110,35 @@ describe("sessionTiming", () => {
     expect(timing).toMatchObject({ startTime: 0, endTime: 4, startMarker: 1, endMarker: 5, looping: false });
   });
 
+  it("plays the part before the loop plus one loop when the start marker is before the loop", () => {
+    const timing = sessionTiming(clip({ looping: true, loopStart: 4, loopEnd: 8, startMarker: 0, endTime: 99 }));
+    expect(timing).toMatchObject({ startTime: 0, endTime: 8, startMarker: 0 });
+    const out = unrollClip(timing, [note(1), note(5)]);
+    expect(starts(out)).toEqual([1, 5]);
+  });
+
   it("gives a looping clip one loop's length, starting at its start marker", () => {
     const timing = sessionTiming(clip({ looping: true, loopStart: 2, loopEnd: 6, startMarker: 3, endTime: 99 }));
     expect(timing).toMatchObject({ startTime: 0, endTime: 4, startMarker: 3, looping: true });
     const out = unrollClip(timing, [note(2), note(3), note(5.5)]);
     expect(starts(out)).toEqual([0, 2.5, 3]);
+  });
+});
+
+describe("liveTiming", () => {
+  it("uses loopEnd as the end marker when looping is off", () => {
+    // Checked in Live 13.0b32: a Loop-off Session clip showed End 9.1.1 (beat 32)
+    // while the SDK's endMarker said 4 (Live's stale OutMarker).
+    expect(liveTiming(clip({ looping: false, startMarker: 0, endMarker: 4, loopStart: 0, loopEnd: 32 }))).toMatchObject({
+      endMarker: 32,
+    });
+  });
+  it("leaves a looping clip alone", () => {
+    const looping = clip({ looping: true, endMarker: 7.5, loopStart: 0, loopEnd: 4 });
+    expect(liveTiming(looping)).toEqual(looping);
+  });
+  it("makes a Loop-off Session clip play to its real end", () => {
+    const timing = sessionTiming(liveTiming(clip({ looping: false, startMarker: 0, endMarker: 4, loopStart: 0, loopEnd: 32 })));
+    expect(timing.endTime).toBe(32);
   });
 });

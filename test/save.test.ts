@@ -42,8 +42,8 @@ describe("revealCommand", () => {
   it("uses open -R on macOS", () => {
     expect(revealCommand("darwin", "/x/a.mid")).toEqual(["open", ["-R", "/x/a.mid"]]);
   });
-  it("uses explorer /select on Windows", () => {
-    expect(revealCommand("win32", "C:\\x\\a.mid")).toEqual(["explorer.exe", ["/select,C:\\x\\a.mid"]]);
+  it("uses explorer /select on Windows, quoting the path itself (names have spaces)", () => {
+    expect(revealCommand("win32", "C:\\x y\\a b.mid")).toEqual(["explorer.exe", ['/select,"C:\\x y\\a b.mid"']]);
   });
   it("returns null elsewhere", () => {
     expect(revealCommand("linux", "/x/a.mid")).toBeNull();

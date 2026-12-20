@@ -1,8 +1,8 @@
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DataModelObject, MidiClip, type ExtensionContext, type MidiTrack, type Song } from "@ableton-extensions/sdk";
-import { allMidiTracks, collectModel, toHandle } from "./collect.js";
+import { DataModelObject, MidiClip, type ExtensionContext, type Song } from "@ableton-extensions/sdk";
+import { allMidiTracks, collectModel, collectSceneModel, toHandle, trackLane, type Lane } from "./collect.js";
 import type { TimeRange } from "./model.js";
 import { writeSmf } from "./smf.js";
 
@@ -12,10 +12,10 @@ const toJson = (value: unknown) =>
   JSON.stringify(value, (_key, v: unknown) => (typeof v === "bigint" ? Number(v) : v), 2);
 
 /** What the SDK reports for each Arrangement clip, unprocessed. */
-function rawClips(tracks: MidiTrack<V>[]) {
-  return tracks.map((track) => ({
-    track: track.name,
-    clips: track.arrangementClips.map((clip) => ({
+function rawClips(lanes: Lane[]) {
+  return lanes.map((lane) => ({
+    track: lane.name,
+    clips: lane.clips.map((clip) => ({
       isMidi: clip instanceof MidiClip,
       muted: clip.muted,
       startTime: clip.startTime,
@@ -31,21 +31,26 @@ function rawClips(tracks: MidiTrack<V>[]) {
 }
 
 /** Logs the raw clip data (EXPORT_MIDI_DEBUG). */
-export function logRawClips(tracks: MidiTrack<V>[], range?: TimeRange): void {
+export function logRawClips(lanes: Lane[], range?: TimeRange): void {
   console.log(`[debug] range ${toJson(range ?? null)}`);
-  console.log(`[debug] ${toJson(rawClips(tracks))}`);
+  console.log(`[debug] ${toJson(rawClips(lanes))}`);
 }
 
 /**
- * Exports the whole Set to `path` without any UI, and writes the raw SDK data
- * and the export model to `<path>.json` (EXPORT_MIDI_SELFTEST).
+ * Exports the whole Set to `path` without any UI, and writes the raw SDK data,
+ * the export model and every scene's model to `<path>.json` (EXPORT_MIDI_SELFTEST).
  */
 export function runSelfTest(song: Song<V>, path: string): void {
   try {
-    const tracks = allMidiTracks(song);
-    const model = collectModel(song, tracks, { name: "selftest" });
+    const lanes = allMidiTracks(song).map(trackLane);
+    const model = collectModel(song, lanes, { name: "selftest" });
     writeFileSync(path, writeSmf(model));
-    writeFileSync(`${path}.json`, toJson({ raw: rawClips(tracks), model }));
+    const scenes = song.scenes.map((_scene, index) => collectSceneModel(song, index, `scene ${index + 1}`));
+    const sessionLanes = allMidiTracks(song).map((track) => ({
+      name: track.name,
+      clips: track.clipSlots.flatMap((slot) => (slot.clip ? [slot.clip] : [])),
+    }));
+    writeFileSync(`${path}.json`, toJson({ raw: rawClips(lanes), rawSession: rawClips(sessionLanes), model, scenes }));
     console.log(`[selftest] wrote ${path}`);
   } catch (error) {
     console.error("[selftest] failed", error);

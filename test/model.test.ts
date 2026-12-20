@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countNotes, markersInRange, signatureOrDefault, type ExportModel } from "../src/model.js";
+import { countNotes, markersInRange, signatureOrDefault, tempoOrDefault, type ExportModel } from "../src/model.js";
 
 describe("markersInRange", () => {
   const markers = [
@@ -41,5 +41,16 @@ describe("countNotes", () => {
       ],
     };
     expect(countNotes(model)).toBe(3);
+  });
+});
+
+describe("tempoOrDefault", () => {
+  it("keeps a positive tempo", () => {
+    expect(tempoOrDefault(90, 120)).toBe(90);
+  });
+  it("falls back when the tempo is unset (-1) or invalid", () => {
+    expect(tempoOrDefault(-1, 120)).toBe(120);
+    expect(tempoOrDefault(0, 120)).toBe(120);
+    expect(tempoOrDefault(Number.NaN, 120)).toBe(120);
   });
 });

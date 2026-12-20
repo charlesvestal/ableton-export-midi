@@ -93,9 +93,24 @@ export function unrollClip(clip: ClipTiming, notes: ClipNote[], range?: TimeRang
 
 /**
  * Timing for a Session clip, which has no place on the timeline: put it at 0 and
- * give it one pass (start marker to end marker), or one loop's length if looping.
+ * give it one pass (start marker to end marker). If looping, one loop; if the start
+ * marker is before the loop, the part before the loop plus one loop.
  */
 export function sessionTiming(clip: ClipTiming): ClipTiming {
-  const length = clip.looping ? clip.loopEnd - clip.loopStart : clip.endMarker - clip.startMarker;
+  const loopLength = clip.loopEnd - clip.loopStart;
+  const length = !clip.looping
+    ? clip.endMarker - clip.startMarker
+    : clip.startMarker < clip.loopStart
+      ? clip.loopEnd - clip.startMarker
+      : loopLength;
   return { ...clip, startTime: 0, endTime: Math.max(0, length) };
+}
+
+/**
+ * Clip timing as Live plays it. With looping off, the SDK's endMarker reports Live's
+ * OutMarker, which can be stale (e.g. 4 for a clip Live shows ending at beat 32);
+ * the real end marker is in loopEnd. Checked in Live 13.0b32.
+ */
+export function liveTiming(clip: ClipTiming): ClipTiming {
+  return clip.looping ? clip : { ...clip, endMarker: clip.loopEnd };
 }

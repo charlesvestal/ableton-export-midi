@@ -26,7 +26,7 @@ Right-click in Live and open the extension's submenu:
 | A MIDI track header | Export Track (Arrangement)… | That track's Arrangement MIDI |
 | A MIDI track header | Export All Tracks (Arrangement, Combined)… / (Separate)… | Every MIDI track's Arrangement MIDI: one multitrack file, or one file per track in a folder |
 | A MIDI track header | Export Track's Session Clips… | One file per clip in that track's Session slots, in a folder |
-| A time selection in Arrangement | Export Selection (Combined)… / (Separate)… | The selected MIDI tracks in that range, moved to start at bar 1 |
+| A time selection in Arrangement | Export Selection (Combined)… / (Separate)… | The selected MIDI tracks (or take lanes) in that range, moved to start at bar 1 |
 
 Track-header items say "(Arrangement)" because Live doesn't tell extensions which view you right-clicked in.
 
@@ -36,7 +36,8 @@ Live must be the active app: if you right-click in Live while another app is in 
 
 - Type 1 Standard MIDI File, 960 ticks per quarter note.
 - One track per Live track (or clip), named after it.
-- Tempo, the time signature of the first scene, the Set's key (major and minor scales only), and locators as markers.
+- Tempo, the time signature of the first scene, the Set's key (major and minor scales only), and locators as markers. A scene export uses the scene's own tempo and time signature if it has them.
+- A selected take lane is exported as its own track, named "<track> - <lane>".
 - Looped clips are written out the way Live plays them.
 - Deactivated notes are skipped. Deactivated clips are skipped, except when you pick a clip yourself (Export Clip, Export Clips).
 - Separate files are numbered in order (`01 Bass.mid`, `02 Keys.mid`, …). Tracks or clips without notes are skipped.
@@ -79,6 +80,7 @@ Testing against Live:
 
 - `EXPORT_MIDI_DEBUG=1 npm start` logs raw clip data, menu use and dialog events. Installed extensions log to `~/Library/Preferences/Ableton/Live <version>/ExtensionHost.txt`.
 - `EXPORT_MIDI_SELFTEST=<path.mid> npm start` exports the open Set as soon as the extension loads, and writes the raw SDK data to `<path.mid>.json`.
+- `live-test/run_set.sh <Set.als>` opens a Set in Live, runs the self-test export and checks every Arrangement track and every scene against the `.als`. Live's Factory Pack demo songs make good test Sets (work on copies).
 - `live-test/make_fixture.py` builds a test Set with tricky loop layouts from a template Set; `live-test/check.py` checks a self-test export against it; `live-test/compare-consolidated.ts` compares an export with one taken after Live's Consolidate (Cmd+J), which shows how Live really plays loops.
 
 ## License

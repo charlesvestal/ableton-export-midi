@@ -59,6 +59,11 @@ export function signatureOrDefault(numerator: number, denominator: number): Time
   return valid ? { numerator, denominator } : { numerator: 4, denominator: 4 };
 }
 
+/** `tempo` if it is a positive number (a scene without its own tempo reports -1), else `fallback`. */
+export function tempoOrDefault(tempo: number, fallback: number): number {
+  return Number.isFinite(tempo) && tempo > 0 ? tempo : fallback;
+}
+
 export function countNotes(model: ExportModel): number {
   return model.tracks.reduce((sum, track) => sum + track.notes.length, 0);
 }

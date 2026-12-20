@@ -18,9 +18,11 @@ import {
   collectModel,
   collectSceneModel,
   sceneIndex,
-  selectedMidiTracks,
+  selectedLanes,
   selectedSessionClips,
   toHandle,
+  trackLane,
+  type Lane,
   trackSessionClips,
 } from "./collect.js";
 import { logMenuUse, logRawClips, runSelfTest } from "./debug.js";
@@ -69,18 +71,18 @@ async function saveModel(context: Context, model: ExportModel, fileName: string,
   return { lines: exportSummary(model, path), reveal: () => revealFile(path) };
 }
 
-/** Exports Arrangement MIDI of `tracks` (optionally only `range`). Returns summary lines, or null if no notes. */
+/** Exports the Arrangement MIDI of `lanes` (optionally only `range`). Returns the result, or null if no notes. */
 async function exportTracks(
   context: Context,
-  tracks: MidiTrack<V>[],
+  lanes: Lane[],
   label: string,
   range: TimeRange | undefined,
   separate: boolean,
 ): Promise<ExportResult | null> {
-  if (DEBUG) logRawClips(tracks, range);
+  if (DEBUG) logRawClips(lanes, range);
   const song = context.application.song;
   const fileName = exportFileName(Number(song.tempo), new Date(), label);
-  const model = collectModel(song, tracks, { name: fileName.replace(/\.mid$/, ""), range });
+  const model = collectModel(song, lanes, { name: fileName.replace(/\.mid$/, ""), range });
   if (countNotes(model) === 0) return null;
   return saveModel(context, model, fileName, separate);
 }
@@ -115,8 +117,11 @@ async function exportSessionClips(context: Context, clips: MidiClip<V>[], label:
 async function exportScene(context: Context, scene: Scene<V>, separate: boolean): Promise<ExportResult | null> {
   const song = context.application.song;
   const index = sceneIndex(song, scene);
-  const fileName = exportFileName(Number(song.tempo), new Date(), sceneLabel(scene.name, index));
-  const model = collectSceneModel(song, index, fileName.replace(/\.mid$/, ""));
+  const label = sceneLabel(scene.name, index);
+  const model = collectSceneModel(song, index, label);
+  // Named after the scene's tempo, which may differ from the Set's current tempo.
+  const fileName = exportFileName(model.tempo, new Date(), label);
+  model.name = fileName.replace(/\.mid$/, "");
   if (countNotes(model) === 0) return null;
   return saveModel(context, model, fileName, separate);
 }
@@ -177,7 +182,7 @@ const MENU: MenuItem[] = [
     command: "midiExport.track",
     exportFn: (context, arg) => {
       const track = context.getObjectFromHandle(toHandle(arg), MidiTrack);
-      return exportTracks(context, [track], track.name, undefined, false);
+      return exportTracks(context, [trackLane(track)], track.name, undefined, false);
     },
   },
   ...[false, true].map(
@@ -185,7 +190,7 @@ const MENU: MenuItem[] = [
       scope: "MidiTrack",
       title: `Export All Tracks (Arrangement, ${separate ? "Separate" : "Combined"})…`,
       command: `midiExport.allTracks${separate ? ".separate" : ""}`,
-      exportFn: (context) => exportTracks(context, allMidiTracks(context.application.song), "", undefined, separate),
+      exportFn: (context) => exportTracks(context, allMidiTracks(context.application.song).map(trackLane), "", undefined, separate),
     }),
   ),
   {
@@ -212,7 +217,7 @@ const MENU: MenuItem[] = [
       command: `midiExport.selection${separate ? ".separate" : ""}`,
       exportFn: (context, arg) => {
         const selection = (arg ?? {}) as ArrangementSelection;
-        return exportTracks(context, selectedMidiTracks(context, selection), "selection", selectionRange(selection), separate);
+        return exportTracks(context, selectedLanes(context, selection), "selection", selectionRange(selection), separate);
       },
     }),
   ),

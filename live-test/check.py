@@ -102,5 +102,44 @@ for track in root.iter("MidiTrack"):
     else:
         print(f"{name}: {len(actual)} notes match")
 
+def session_expected(layout, notes):
+    """A Session clip as it plays once: start to end marker; if looping, one loop, or the
+    part before the loop plus one loop. Written independently of unroll.ts/sessionTiming."""
+    loop_length = layout["loop_end"] - layout["loop_start"]
+    if not layout["looping"]:
+        length = layout["loop_end"] - layout["start_marker"]  # with looping off, LoopEnd is the end marker
+    elif layout["start_marker"] < layout["loop_start"]:
+        length = layout["loop_end"] - layout["start_marker"]
+    else:
+        length = loop_length
+    return expected_notes({**layout, "start": 0.0, "end": length}, notes)
+
+
+scene_models = result.get("scenes", [])
+midi_tracks = list(root.iter("MidiTrack"))
+for index, scene_model in enumerate(scene_models):
+    expected_tracks = []
+    for track in midi_tracks:
+        slots = track.findall(".//MainSequencer/ClipSlotList/ClipSlot")
+        clip = slots[index].find("ClipSlot/Value/MidiClip") if index < len(slots) else None
+        if clip is None or val(clip, "Disabled", bool):
+            continue
+        layout = clip_layout(clip)
+        notes = sorted(session_expected(layout, list(clip_notes(clip))))
+        expected_tracks.append((track.find("Name/EffectiveName").get("Value"), notes))
+    actual_tracks = [(t["name"], sorted((round(n["start"] / TICK), n["pitch"], round((n["start"] + n["duration"]) / TICK) - round(n["start"] / TICK)) for n in t["notes"]))
+                     for t in scene_model["tracks"]]
+    if expected_tracks != actual_tracks:
+        names_e = [(n, len(x)) for n, x in expected_tracks]
+        names_a = [(n, len(x)) for n, x in actual_tracks]
+        detail = ""
+        for (ne, xe), (na, xa) in zip(expected_tracks, actual_tracks):
+            if xe != xa:
+                detail = f"; first difference in {ne}: missing {sorted(set(xe) - set(xa))[:3]} extra {sorted(set(xa) - set(xe))[:3]}"
+                break
+        failures.append(f"scene {index + 1}: expected {names_e}, got {names_a}{detail}")
+if scene_models:
+    print(f"scenes: {len(scene_models)} checked")
+
 print("\nFAIL\n  " + "\n  ".join(failures) if failures else "\nPASS")
 sys.exit(1 if failures else 0)
