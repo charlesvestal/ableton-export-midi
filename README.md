@@ -78,3 +78,7 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for building, testing and the code layout.
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## AI Disclaimer
+
+This project was built with assistance from Claude Code. 
