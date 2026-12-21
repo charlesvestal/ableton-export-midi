@@ -21,7 +21,7 @@ You need Ableton Live Suite with Extensions support: Live 12.4.5 Suite beta or l
 ### 2. Install
 
 1. Download `Export-MIDI-<version>.ablx` from [Releases](../../releases).
-2. Open it, or drag it onto Live.
+2. In Live, Open Settings -> Extensions and drag into the window.
 
 To update later, remove the old version in **Settings > Extensions** first, then install the new one.
 
@@ -29,7 +29,7 @@ To update later, remove the old version in **Settings > Extensions** first, then
 
 1. In Live, right-click a MIDI clip, a scene, a MIDI track header, or a time selection in the Arrangement.
 2. Open the **Export MIDI** submenu and pick an item.
-3. A summary dialog lists what was exported. Click **Reveal in Finder** (Windows: **Show in Explorer**) to open the folder, then drag the file where you want it.
+3. A summary dialog shows what was exported. Click **Reveal in Finder** (Windows: **Show in Explorer**) to open the folder, then drag the file where you want it.
 
 That's it. The table below lists every menu item.
 
@@ -51,9 +51,7 @@ That's it. The table below lists every menu item.
 
 ## Where files are saved
 
-Live doesn't let extensions show a save dialog or write outside their own folder, so every export goes to:
-
-- macOS: `~/Library/Application Support/Ableton/Extensions Data/<extension id>/Exports/`
+Exports will go to the extensions' folder, i.e. `~/Library/Application Support/Ableton/Extensions Data/<extension id>/Exports/`
 
 Use the **Reveal** button in the summary dialog to get there. Exports never overwrite each other: if a name is taken, the new file gets " 2", " 3", and so on.
 
@@ -68,14 +66,8 @@ Use the **Reveal** button in the summary dialog to get there. Exports never over
 Left out:
 
 - Audio tracks, and tracks or clips with no notes.
-- Deactivated notes. Deactivated clips too, unless you picked the clip yourself (Export Clip, Export Clips).
-- Tempo and time-signature changes, automation, MIDI CC and pitch bend. Live doesn't give extensions access to these yet.
-
-## Troubleshooting
-
-- **Nothing happens when I pick a menu item.** Live must be the active app. If another app is in front when you right-click, Live shows the menu but doesn't run the item. Click into Live and try again.
-- **Track items say "(Arrangement)" even in Session View.** Live doesn't tell extensions which view you right-clicked in, so track-header items always export the Arrangement, except Export Track's Session Clips.
-- **The export is missing a track.** Only MIDI tracks with notes are exported. Check the track isn't audio and its clips aren't deactivated.
+- Deactivated notes (and deactivated clips, unless you picked the clip yourself via Export Clips).
+- Tempo and time-signature changes, automation, MIDI CC and pitch bend. 
 
 ## Contributing
 
