@@ -67,7 +67,9 @@ Left out:
 
 - Audio tracks, and tracks or clips with no notes.
 - Deactivated notes (and deactivated clips, unless you picked the clip yourself via Export Clips).
-- Tempo and time-signature changes, automation, MIDI CC and pitch bend. 
+- Release velocity: every note-off uses 64.
+- Chance and velocity deviation: every note is written once, at its set velocity.
+- Tempo and time-signature changes, automation, clip envelopes (MIDI CC, pitch bend) and MPE.
 
 ## Contributing
 
