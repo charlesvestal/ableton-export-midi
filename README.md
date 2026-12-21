@@ -1,4 +1,3 @@
-<img width="1658" height="1114" alt="image" src="https://github.com/user-attachments/assets/a893dad1-21e9-45a9-9841-0c2b43850d1f" />
 
 # Export MIDI
 
@@ -13,6 +12,8 @@ Live exports MIDI one clip at a time. Export MIDI exports more in one go, as a s
 - a single clip, exactly as it plays (loop repeats included)
 
 Files include tempo, time signature, key and locators, so they open in another DAW or notation app ready to go.
+
+<img width="1658" height="1114" alt="image" src="https://github.com/user-attachments/assets/a893dad1-21e9-45a9-9841-0c2b43850d1f" />
 
 ## Getting started
 
